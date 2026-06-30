@@ -73,11 +73,11 @@ function manejarEnvioFormulario(event) {
 
 function leerFormulario() {
   return {
-    producto: document.getElementById('producto').value,
-    cantidad: document.getElementById('cantidad').value,
-    unidad: document.getElementById('unidad').value,
-    responsable: document.getElementById('responsable').value,
-    fecha: document.getElementById('fecha').value
+    producto: document.getElementById('producto').value.trim(),
+    cantidad: document.getElementById('cantidad').value.trim(),
+    unidad: document.getElementById('unidad').value.trim(),
+    responsable: document.getElementById('responsable').value.trim(),
+    fecha: document.getElementById('fecha').value.trim()
   };
 }
 
@@ -97,13 +97,22 @@ function evaluarRegistro(datos) {
   if (camposVacios) {
     return crearResultado(
       'error',
-      'Falta informacion en el registro.',
-      'El sistema detecto que falta algun dato, pero el mensaje aun puede ser mas claro.',
+      'Debes completar todos los campos del formulario.',
+      'El sistema detecto datos obligatorios vacios y no permite continuar.',
       false
     );
   }
 
   const cantidad = Number(datos.cantidad);
+
+  if (!Number.isFinite(cantidad)) {
+    return crearResultado(
+      'error',
+      'La cantidad debe ser un numero valido.',
+      'El sistema no puede interpretar la cantidad ingresada como valor numerico.',
+      false
+    );
+  }
 
   if (cantidad < 0) {
     return crearResultado(
@@ -114,19 +123,37 @@ function evaluarRegistro(datos) {
     );
   }
 
-  if (cantidad > 50000) {
+  if (cantidad === 0) {
     return crearResultado(
       'advertencia',
-      'Dato alto. Revise el registro.',
-      'El sistema permite continuar, pero recomienda verificar la informacion.',
+      'La cantidad registrada es cero. Revisa el valor antes de continuar.',
+      'El sistema permite revisar el registro porque no hay produccion reportada.',
+      true
+    );
+  }
+
+  if (cantidad <= 5) {
+    return crearResultado(
+      'advertencia',
+      'La produccion baja debe revisarse antes de aprobar el registro.',
+      'El sistema acepta el dato, pero avisa que la produccion es baja.',
+      true
+    );
+  }
+
+  if (cantidad >= 50000) {
+    return crearResultado(
+      'advertencia',
+      'La cantidad es inusualmente alta y debe revisarse.',
+      'El sistema acepta el dato, pero recomienda verificar que no exista un error de captura.',
       true
     );
   }
 
   return crearResultado(
     'exito',
-    'Registro procesado.',
-    'El sistema acepto la informacion, pero el mensaje puede ser mas especifico.',
+    'Registro valido.',
+    'El sistema acepto la informacion y el registro cumple las condiciones esperadas.',
     true
   );
 }
@@ -146,10 +173,18 @@ function crearResultado(tipo, mensaje, interpretacion, objetivoCumplido) {
 // [BLOQUE-S10-B-INICIO]
 function validarObjetivo(esperado, resultado) {
   const coincideTipo = esperado.tipo === resultado.tipo;
-  const coincideTexto = resultado.mensaje.toLowerCase().includes(esperado.textoClave.toLowerCase());
+  const coincideTexto = normalizarTexto(resultado.mensaje).includes(normalizarTexto(esperado.textoClave));
   return coincideTipo && coincideTexto;
 }
 // [BLOQUE-S10-B-FIN]
+
+function normalizarTexto(texto) {
+  return String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 function mostrarSalida(resultado, datos) {
   const panel = document.getElementById('panelSalida');
@@ -173,10 +208,22 @@ function mostrarSalida(resultado, datos) {
       </div>
       <div class="meta-box">
         <span>Objetivo</span>
-        <strong>${resultado.objetivoCumplido ? 'Cumple parcialmente' : 'No cumple'}</strong>
+        <strong>${obtenerEstadoObjetivo(resultado)}</strong>
       </div>
     </div>
   `;
+}
+
+function obtenerEstadoObjetivo(resultado) {
+  if (!resultado.objetivoCumplido) {
+    return 'No cumple';
+  }
+
+  if (resultado.tipo === 'advertencia') {
+    return 'Cumple con observacion';
+  }
+
+  return 'Cumple';
 }
 
 function ejecutarCasosGuiados() {
@@ -235,8 +282,8 @@ function renderHistorial() {
   contenedor.className = 'history-list';
   contenedor.innerHTML = historial.map(item => `
     <div class="history-item">
-      <strong>${item.origen} · ${item.resultado.tipo}</strong>
-      <span class="muted">${item.fecha} · ${item.resultado.mensaje}</span>
+      <strong>${item.origen} - ${item.resultado.tipo}</strong>
+      <span class="muted">${item.fecha} - ${item.resultado.mensaje}</span>
     </div>
   `).join('');
 }
